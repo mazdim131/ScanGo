@@ -43,7 +43,10 @@ const getUsers = async (req, res) => {
 };
 
 const getUserByNis = async (req, res) => {
-  const { nis } = req.params;
+  const nis = String(req.params.nis || "").trim();
+  if (!/^\d+$/.test(nis)) {
+    return res.status(400).json({ success: false, error: "NIS tidak valid." });
+  }
   try {
     const { data, error } = await supabase
       .from("users")
@@ -86,7 +89,13 @@ const updateUser = async (req, res) => {
   if (username !== undefined) updates.username = String(username).trim();
   if (email !== undefined) updates.email = String(email).trim();
   if (rombel !== undefined) updates.rombel = String(rombel).trim();
-  if (role !== undefined) updates.role = String(role).trim();
+  if (role !== undefined) {
+    const roleNorm = String(role).trim().toLowerCase();
+    if (!["student", "teacher"].includes(roleNorm)) {
+      return res.status(400).json({ success: false, message: "Role tidak valid." });
+    }
+    updates.role = roleNorm;
+  }
   if (idcard !== undefined) updates.idcard = String(idcard).trim();
   if (whatsapp !== undefined) updates.whatsapp = String(whatsapp).trim();
   if (rayon !== undefined) updates.rayon = String(rayon).trim();

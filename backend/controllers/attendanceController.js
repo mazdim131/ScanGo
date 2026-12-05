@@ -1,15 +1,50 @@
 const supabase = require("../config/db");
 const { rentangHariWIB, masukStatus, getWibMinutesNow } = require("../services/helper");
+const { ATTENDANCE_STATUSES, escapeLike, isValidMac, isValidIdcard } = require("../validators");
+
+const isValidIsoDate = (value) => {
+  if (typeof value !== "string" || !value.trim()) return false;
+  const d = new Date(value);
+  return !Number.isNaN(d.getTime()) && value.includes("T");
+};
+
+const parsePositiveIntId = (value) => {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
+
+const normalizeStatus = (value) => {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return ATTENDANCE_STATUSES.includes(trimmed) ? trimmed : null;
+};
+
+const sanitizeNote = (value) => {
+  if (value === undefined || value === null) return undefined;
+  const note = String(value).trim();
+  return note.slice(0, 200);
+};
+
+const sanitizeMac = (value, fallback) => {
+  if (value === undefined || value === null || String(value).trim() === "") return fallback;
+  const mac = String(value).trim();
+  return isValidMac(mac) ? mac : fallback;
+};
 
 const storeAttendance = async (req, res) => {
   try {
-    const idcard = req.query.idcard;
-    const mac_address = req.query.mac_address;
+    const idcard = String(req.query.idcard || "").trim();
+    const mac_address = sanitizeMac(req.query.mac_address, "RFID Reader Card 135KHZ");
 
     if (!idcard) {
       return res
         .status(400)
         .json({ success: false, message: "UID Kartu tidak terbaca" });
+    }
+    if (!isValidIdcard(idcard)) {
+      return res
+        .status(400)
+        .json({ success: false, message: "UID Kartu tidak valid." });
     }
 
     const { startWib, endWib } = rentangHariWIB();
@@ -85,7 +120,7 @@ const storeAttendance = async (req, res) => {
       .insert([
         {
           idcard,
-          mac_address: mac_address || "RFID Reader Card 135KHZ",
+          mac_address,
           status: statusMasuk,
         },
       ])
@@ -120,9 +155,12 @@ const tapAttendance = async (req, res) => {
         ? "keluar"
         : "masuk";
     const macAddress = body.mac_address ?? query.mac_address ?? null;
-    const statusInput =
-      typeof body.status === "string" ? body.status.trim() : "";
-    const noteInput = typeof body.note === "string" ? body.note.trim() : "";
+    const statusInputRaw = typeof body.status === "string" ? body.status.trim() : "";
+    const statusInput = statusInputRaw ? normalizeStatus(statusInputRaw) : "";
+    if (statusInputRaw && !statusInput) {
+      return res.status(400).json({ success: false, message: "Status absensi tidak valid." });
+    }
+    const noteInput = sanitizeNote(body.note) ?? "";
 
     const byIdcard = rawIdcard !== "";
     if (!byIdcard && !rawUsername) {
@@ -131,7 +169,7 @@ const tapAttendance = async (req, res) => {
         .json({ success: false, code: "invalid_input", message: "UID kartu atau nama siswa wajib diisi." });
     }
 
-    if (byIdcard && !/^\d+$/.test(rawIdcard)) {
+    if (byIdcard && !isValidIdcard(rawIdcard)) {
       return res.status(403).json({
         success: false,
         code: "unknown_card",
@@ -177,22 +215,30 @@ const tapAttendance = async (req, res) => {
       const userRes = await supabase
         .from("users")
         .select("username, idcard, whatsapp, rombel")
-        .ilike("username", rawUsername)
-        .maybeSingle();
+        .ilike("username", escapeLike(rawUsername))
+        .limit(2);
 
       if (userRes.error) {
         console.error("Error tap manual user lookup:", userRes.error.message);
         return res.status(500).json({ success: false, error: "Gagal mencari data siswa." });
       }
-      if (!userRes.data) {
+      const matches = userRes.data || [];
+      if (matches.length === 0) {
         return res.status(404).json({
           success: false,
           code: "user_not_found",
           error: "Nama siswa tidak ditemukan. Pastikan nama sesuai dengan data yang terdaftar.",
         });
       }
+      if (matches.length > 1) {
+        return res.status(409).json({
+          success: false,
+          code: "ambiguous_name",
+          error: "Nama siswa ambigu. Gunakan identitas yang lebih spesifik.",
+        });
+      }
 
-      uservalid = userRes.data;
+      uservalid = matches[0];
 
       const attRes = await supabase
         .from("attendances")
@@ -241,7 +287,7 @@ const tapAttendance = async (req, res) => {
       const macDefault = byIdcard ? "RFID Reader Card 135KHZ" : "Manual Input";
       const insertPayload = {
         idcard: byIdcard ? rawIdcard : String(uservalid.idcard),
-        mac_address: macAddress || macDefault,
+        mac_address: sanitizeMac(macAddress, macDefault),
         status: statusInput || "Hadir",
         time_finish: new Date().toISOString(),
       };
@@ -275,7 +321,7 @@ const tapAttendance = async (req, res) => {
       }
       const insertPayload = {
         idcard: byIdcard ? rawIdcard : String(uservalid.idcard),
-        mac_address: macAddress || macDefault,
+        mac_address: sanitizeMac(macAddress, macDefault),
         status: statusInsert,
       };
       if (!byIdcard) insertPayload.note = noteInput || "Tidak ada catatan";
@@ -349,31 +395,38 @@ const tapAttendance = async (req, res) => {
 
 const manualAttendance = async (req, res) => {
   try {
-    const { username, status, note } = req.body;
+    const { username, status, note } = req.body || {};
 
-    if (!username || !username.trim()) {
+    if (!username || !String(username).trim()) {
       return res
         .status(400)
         .json({ success: false, error: "Nama siswa wajib diisi!" });
     }
-
-    const { data: user, error: userError } = await supabase
-      .from("users")
-      .select("username, idcard, whatsapp, rombel")
-      .ilike("username", username.trim())
-      .maybeSingle();
-
-    if (userError) {
-      console.error("Error manual user lookup:", userError.message);
-      return res.status(500).json({ success: false, error: "Gagal mencari data siswa." });
+    if (status !== undefined && status !== null && String(status).trim() !== "" && !normalizeStatus(status)) {
+      return res.status(400).json({ success: false, error: "Status absensi tidak valid." });
     }
 
-    if (!user) {
+    const userRes = await supabase
+      .from("users")
+      .select("username, idcard, whatsapp, rombel")
+      .ilike("username", escapeLike(String(username).trim()))
+      .limit(2);
+
+    if (userRes.error) {
+      console.error("Error manual user lookup:", userRes.error.message);
+      return res.status(500).json({ success: false, error: "Gagal mencari data siswa." });
+    }
+    const matches = userRes.data || [];
+    if (matches.length === 0) {
       return res.status(404).json({
         success: false,
         error: "Nama siswa tidak ditemukan. Pastikan nama sesuai dengan data yang terdaftar.",
       });
     }
+    if (matches.length > 1) {
+      return res.status(409).json({ success: false, error: "Nama siswa ambigu. Gunakan identitas yang lebih spesifik." });
+    }
+    const user = matches[0];
 
     const { startWib, endWib } = rentangHariWIB();
     const { data: existing } = await supabase
@@ -396,9 +449,9 @@ const manualAttendance = async (req, res) => {
     }
 
     // Validasi status: input antara jam 07:00 - 14:30 terhitung terlambat
-    let finalStatus = status || "Hadir";
+    let finalStatus = normalizeStatus(status) || "Hadir";
     const autoStatus = masukStatus();
-    if (autoStatus === "terlambat" && (!status || status === "Hadir")) {
+    if (autoStatus === "terlambat" && (!status || finalStatus === "Hadir")) {
       finalStatus = "terlambat";
     }
 
@@ -409,7 +462,7 @@ const manualAttendance = async (req, res) => {
           idcard: user.idcard,
           mac_address: "Manual Input",
           status: finalStatus,
-          note: note || "Tidak ada catatan",
+          note: sanitizeNote(note) ?? "Tidak ada catatan",
         },
       ])
       .select();
@@ -513,13 +566,27 @@ const getAttendances = async (req, res) => {
 
 const updateAttendance = async (req, res) => {
   try {
-    const { id } = req.params;
-    const { time_finish, status, note } = req.body;
+    const id = parsePositiveIntId(req.params.id);
+    if (!id) {
+      return res.status(400).json({ success: false, error: "ID absensi tidak valid." });
+    }
+    const { time_finish, status, note } = req.body || {};
 
     const updateData = {};
-    if (time_finish) updateData.time_finish = time_finish;
-    if (status) updateData.status = status;
-    if (note !== undefined) updateData.note = note;
+    if (time_finish !== undefined) {
+      if (!isValidIsoDate(time_finish)) {
+        return res.status(400).json({ success: false, error: "Format waktu keluar tidak valid." });
+      }
+      updateData.time_finish = new Date(time_finish).toISOString();
+    }
+    if (status !== undefined) {
+      const normalized = normalizeStatus(status);
+      if (!normalized) {
+        return res.status(400).json({ success: false, error: "Status absensi tidak valid." });
+      }
+      updateData.status = normalized;
+    }
+    if (note !== undefined) updateData.note = sanitizeNote(note) ?? "";
 
     if (Object.keys(updateData).length === 0) {
       return res
@@ -575,7 +642,10 @@ const updateAttendance = async (req, res) => {
 
 const deleteAttendance = async (req, res) => {
   try {
-    const { id } = req.params;
+    const id = parsePositiveIntId(req.params.id);
+    if (!id) {
+      return res.status(400).json({ success: false, error: "ID absensi tidak valid." });
+    }
 
     const { data, error } = await supabase
       .from("attendances")
@@ -603,7 +673,10 @@ const deleteAttendance = async (req, res) => {
 
 const getUserAttendances = async (req, res) => {
   try {
-    const { nis } = req.params;
+    const nis = String(req.params.nis || "").trim();
+    if (!/^\d+$/.test(nis)) {
+      return res.status(400).json({ success: false, error: "NIS tidak valid." });
+    }
     const { data: user, error: userErr } = await supabase
       .from("users")
       .select("idcard")
