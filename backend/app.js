@@ -112,49 +112,6 @@ app.use(errorHandler);
 
 const PORT = process.env.PORT || 3000;
 
-// Scheduler auto-checkout harian pukul 14:30 WIB (sistem yang melakukan absen keluar)
-let lastAutoCheckoutDate = null;
-
-const runAutoCheckoutOnce = async (reason) => {
-  const today = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  if (lastAutoCheckoutDate === today) return;
-  lastAutoCheckoutDate = today;
-  try {
-    const { performAutoCheckout } = require("./controllers/attendanceController");
-    const result = await performAutoCheckout();
-    console.log(`[AutoCheckout][${reason}]`, result.message);
-  } catch (e) {
-    console.error(`[AutoCheckout][${reason}] error:`, e.message);
-    // izinkan retry hari yang sama jika gagal
-    lastAutoCheckoutDate = null;
-  }
-};
-
-// Cek saat server start: jika sudah lewat 14:30 WIB hari ini, jalankan sekali
-(async () => {
-  const mins = (() => {
-    const { getWibMinutesNow } = require("./services/helper");
-    return getWibMinutesNow();
-  })();
-  if (mins >= 14 * 60 + 30) {
-    await runAutoCheckoutOnce("startup");
-  }
-})();
-
-// Interval tiap 30 detik, window 14:30-14:35 agar tidak miss
-setInterval(async () => {
-  try {
-    const { getWibMinutesNow } = require("./services/helper");
-    const mins = getWibMinutesNow();
-    // Window 5 menit: 14:30 s/d 14:35
-    if (mins >= 14 * 60 + 30 && mins <= 14 * 60 + 35) {
-      await runAutoCheckoutOnce("interval");
-    }
-  } catch (e) {
-    console.error("[AutoCheckout] error:", e.message);
-  }
-}, 30 * 1000);
-
 if (require.main === module) {
   app.listen(PORT, () => {
     console.log(`Server STANDBY di: http://localhost:${PORT}`);

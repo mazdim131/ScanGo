@@ -1,5 +1,6 @@
+const crypto = require("crypto");
 const supabase = require("../config/db");
-const { rentangHariWIB, masukStatus, getWibMinutesNow } = require("../services/helper");
+const { rentangHariWIB, masukStatus } = require("../services/helper");
 const { ATTENDANCE_STATUSES, escapeLike, isValidMac, isValidIdcard } = require("../validators");
 
 const isValidIsoDate = (value) => {
@@ -1006,21 +1007,30 @@ const performAutoCheckout = async () => {
   };
 };
 
+const safeEqualSecret = (provided, expected) => {
+  if (typeof provided !== "string" || typeof expected !== "string") return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+};
+
 const autoCheckout = async (req, res) => {
   try {
-    // Proteksi cron: jika CRON_SECRET diset, wajib cocok
     const secret = process.env.CRON_SECRET;
-    if (secret) {
-      const auth = req.headers.authorization || "";
-      const token = auth.startsWith("Bearer ") ? auth.slice(7) : req.query.secret;
-      if (token !== secret) {
-        return res.status(401).json({ success: false, message: "Unauthorized" });
-      }
+    if (!secret) {
+      return res.status(500).json({ success: false, message: "Konfigurasi server tidak lengkap." });
+    }
+
+    const auth = req.headers.authorization || "";
+    const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+    if (!safeEqualSecret(token, secret)) {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
     }
 
     const result = await performAutoCheckout();
     if (!result.success) {
-      return res.status(500).json(result);
+      return res.status(500).json({ success: false, message: "Gagal auto checkout." });
     }
     return res.json(result);
   } catch (error) {
