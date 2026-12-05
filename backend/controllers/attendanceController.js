@@ -188,7 +188,7 @@ const tapAttendance = async (req, res) => {
         return res.status(404).json({
           success: false,
           code: "user_not_found",
-          error: `Nama "${rawUsername}" tidak ditemukan di database. Pastikan nama sesuai dengan data yang terdaftar.`,
+          error: "Nama siswa tidak ditemukan. Pastikan nama sesuai dengan data yang terdaftar.",
         });
       }
 
@@ -314,7 +314,7 @@ const tapAttendance = async (req, res) => {
 
       const pesan = byIdcard
         ? `Absensi berhasil dicatat! Selamat belajar ${uservalid.username || "Siswa"}`
-        : `Absensi manual berhasil! ${uservalid.username} tercatat dengan RFID ${uservalid.idcard}`;
+        : `Absensi manual berhasil! ${uservalid.username} tercatat.`;
 
       return res.json({
         success: true,
@@ -371,7 +371,7 @@ const manualAttendance = async (req, res) => {
     if (!user) {
       return res.status(404).json({
         success: false,
-        error: `Nama "${username}" tidak ditemukan di database. Pastikan nama sesuai dengan data yang terdaftar.`,
+        error: "Nama siswa tidak ditemukan. Pastikan nama sesuai dengan data yang terdaftar.",
       });
     }
 
@@ -430,7 +430,7 @@ const manualAttendance = async (req, res) => {
 
     res.json({
       success: true,
-      message: `Absensi manual berhasil! ${user.username} tercatat dengan RFID ${user.idcard}`,
+      message: `Absensi manual berhasil! ${user.username} tercatat.`,
       data: attendanceData,
     });
   } catch (error) {
@@ -441,10 +441,26 @@ const manualAttendance = async (req, res) => {
 
 const getAttendances = async (req, res) => {
   try {
-    const { data: attendances, error: attError } = await supabase
+    const pageRaw = Number.parseInt(req.query.page, 10);
+    const limitRaw = Number.parseInt(req.query.limit, 10);
+    const page = Number.isFinite(pageRaw) && pageRaw > 0 ? pageRaw : 1;
+    const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(limitRaw, 500) : 200;
+    const from = (page - 1) * limit;
+    const to = from + limit - 1;
+
+    const date = typeof req.query.date === "string" ? req.query.date.trim() : "";
+    let query = supabase
       .from("attendances")
-      .select("*")
-      .order("created_at", { ascending: false });
+      .select("*", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .range(from, to);
+
+    if (date) {
+      const { startWib, endWib } = rentangHariWIB(date);
+      query = query.gte("created_at", startWib).lte("created_at", endWib);
+    }
+
+    const { data: attendances, error: attError, count } = await query;
 
     if (attError) {
       console.error("Error fetch attendances:", attError.message);
@@ -452,7 +468,7 @@ const getAttendances = async (req, res) => {
     }
 
     if (!attendances || attendances.length === 0) {
-      return res.json({ success: true, data: [] });
+      return res.json({ success: true, data: [], pagination: { page, limit, total: count ?? 0 } });
     }
 
     const { data: users, error: userError } = await supabase
@@ -463,15 +479,15 @@ const getAttendances = async (req, res) => {
       console.error("Error fetch users:", userError.message);
     }
 
-    const dataValidUsers = users || [];
+    const usersByIdcard = new Map();
+    for (const u of users || []) {
+      const key = String(u.idcard || "").trim();
+      if (key) usersByIdcard.set(key, u);
+    }
 
     const dataGabungan = attendances.map((att) => {
-      const idKartuAbsen = att.card_id || att.idcard || "";
-
-      const userCocok = dataValidUsers.find((u) => {
-        const idUser = u.idcard || u.card_id || "";
-        return String(idUser).trim() === String(idKartuAbsen).trim();
-      });
+      const idKartuAbsen = String(att.idcard || "").trim();
+      const userCocok = usersByIdcard.get(idKartuAbsen);
 
       return {
         ...att,
@@ -480,13 +496,15 @@ const getAttendances = async (req, res) => {
         kelas: userCocok?.kelas || null,
         rayon: userCocok?.rayon || att.rayon || null,
         nis: userCocok?.nis ?? null,
-        users: userCocok
-          ? { username: userCocok.username || userCocok.name || "Siswa" }
-          : null,
+        users: userCocok ? { username: userCocok.username || "Siswa" } : null,
       };
     });
 
-    res.json({ success: true, data: dataGabungan });
+    res.json({
+      success: true,
+      data: dataGabungan,
+      pagination: { page, limit, total: count ?? dataGabungan.length },
+    });
   } catch (error) {
     console.error("Error get attendances:", error.message);
     res.status(500).json({ success: false, error: "Gagal memuat data absensi." });
@@ -603,7 +621,7 @@ const getUserAttendances = async (req, res) => {
 
     const { data: attendances, error: attErr } = await supabase
       .from("attendances")
-      .select("*")
+      .select("id, idcard, mac_address, status, note, created_at, updated_at, time_finish")
       .eq("idcard", user.idcard)
       .order("created_at", { ascending: false })
       .limit(15);
@@ -664,12 +682,15 @@ const getTrafficAnalytics = async (req, res) => {
 
     // Ubah data absensi menjadi daftar Tap Events berurutan
     const tapEvents = [];
+    const usersByIdcard = new Map();
+    for (const u of dataValidUsers) {
+      const key = String(u.idcard || "").trim();
+      if (key) usersByIdcard.set(key, u);
+    }
 
     rawAttendances.forEach((att) => {
-      const idKartu = String(att.card_id || att.idcard || "").trim();
-      const user = dataValidUsers.find(
-        (u) => String(u.idcard || "").trim() === idKartu
-      );
+      const idKartu = String(att.idcard || "").trim();
+      const user = usersByIdcard.get(idKartu);
 
       // Tap Masuk
       if ((mode === "all" || mode === "masuk") && att.created_at) {

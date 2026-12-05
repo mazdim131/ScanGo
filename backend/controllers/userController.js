@@ -1,18 +1,41 @@
-const supabase = require("../config/db");
+﻿const supabase = require("../config/db");
+
+const USER_SAFE_COLUMNS =
+  "id, username, email, role, idcard, rombel, nis, whatsapp, rayon, kelas, jenisKelamin, created_at";
+
+const parsePagination = (req) => {
+  const pageRaw = Number.parseInt(req.query.page, 10);
+  const limitRaw = Number.parseInt(req.query.limit, 10);
+  const page = Number.isFinite(pageRaw) && pageRaw > 0 ? pageRaw : 1;
+  const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(limitRaw, 500) : 200;
+  const from = (page - 1) * limit;
+  const to = from + limit - 1;
+  return { page, limit, from, to };
+};
 
 const getUsers = async (req, res) => {
   try {
-    const { data: users, error } = await supabase
+    const { page, limit, from, to } = parsePagination(req);
+    const { data: users, error, count } = await supabase
       .from("users")
-      .select("*")
-      .order("created_at", { ascending: false });
+      .select(USER_SAFE_COLUMNS, { count: "exact" })
+      .order("created_at", { ascending: false })
+      .range(from, to);
 
     if (error) {
       console.error("Error fetch users:", error.message);
       throw error;
     }
 
-    res.json({ success: true, data: users || [] });
+    res.json({
+      success: true,
+      data: users || [],
+      pagination: {
+        page,
+        limit,
+        total: count ?? (users ? users.length : 0),
+      },
+    });
   } catch (error) {
     console.error("Error get users:", error.message);
     res.status(500).json({ success: false, message: "Gagal memuat data pengguna." });
@@ -24,7 +47,7 @@ const getUserByNis = async (req, res) => {
   try {
     const { data, error } = await supabase
       .from("users")
-      .select("*")
+      .select(USER_SAFE_COLUMNS)
       .eq("nis", nis)
       .maybeSingle();
 
@@ -60,23 +83,23 @@ const updateUser = async (req, res) => {
   }
 
   const updates = {};
-  if (username) updates.username = username;
-  if (email) updates.email = email;
-  if (rombel) updates.rombel = rombel;
-  if (role) updates.role = role;
-  if (idcard) updates.idcard = idcard;
-  if (whatsapp) updates.whatsapp = whatsapp;
-  if (rayon) updates.rayon = rayon;
-  if (kelas) updates.kelas = kelas;
-  if (jenisKelamin) updates.jenisKelamin = jenisKelamin;
+  if (username !== undefined) updates.username = String(username).trim();
+  if (email !== undefined) updates.email = String(email).trim();
+  if (rombel !== undefined) updates.rombel = String(rombel).trim();
+  if (role !== undefined) updates.role = String(role).trim();
+  if (idcard !== undefined) updates.idcard = String(idcard).trim();
+  if (whatsapp !== undefined) updates.whatsapp = String(whatsapp).trim();
+  if (rayon !== undefined) updates.rayon = String(rayon).trim();
+  if (kelas !== undefined) updates.kelas = String(kelas).trim();
+  if (jenisKelamin !== undefined) updates.jenisKelamin = String(jenisKelamin).trim();
   if (nis !== undefined && String(nis).trim() !== "") {
     updates.nis = Number(String(nis).trim());
   }
 
   if (Object.keys(updates).length === 0) {
     return res
-      .status(400)
-      .json({ success: false, message: "Tidak ada data untuk diupdate." });
+      .status(200)
+      .json({ success: true, message: "Tidak ada perubahan data." });
   }
 
   try {
