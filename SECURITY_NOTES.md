@@ -52,14 +52,26 @@ Perbaikan keamanan dilakukan berurutan per fase (1 commit per fase). Tidak ada s
 - `.env`: dihapus dari git tracking (`git rm --cached`), file lokal tetap ada.
 - `backend/app.js`: fail fast bila `JWT_SECRET` kosong/<32 char.
 
-### Fase 6 - Rate limit, sesi, header (di commit fase 6)
-- (akan diisi setelah fase 6)
+### Fase 6 - Rate limit, sesi, header
+- `backend/app.js`: `trust proxy`, CSRF guard untuk non-GET API (wajib `X-Requested-With: fetch` atau Origin same-origin/allowlist).
+- `backend/routes/authRoutes.js`: login limiter 5/15 menit per IP+email (lowercase), register limiter terpisah, logout clear cookie dengan opsi sama.
+- `backend/controllers/authController.js`: token tidak lagi dikembalikan di body login; cookie HttpOnly + SameSite=Lax + Secure(prod) + path=/.
+- Frontend wrappers (`dashboard.html`, `statistika.html`, `traffic.html`, `index.html`): kirim `X-Requested-With: fetch`, batasi URL ke same-origin/API_BASE.
+- `frontEnd/page/content/signIn.js`: tidak menyimpan token di sessionStorage.
+- `vercel.json`: security headers + CSP baseline.
 
-### Fase 7 - Frontend XSS hardening (di commit fase 7)
-- (akan diisi setelah fase 7)
+### Fase 7 - Frontend XSS hardening
+- `frontEnd/components/escape.js`: `escapeHtml` + `csvSafe`.
+- Escaping ditambahkan pada view kritis: `traffic.js`, `detailSiswa.js`, `inputStudent.js` (tabel), `statistika.js` (nama/rombel/note).
+- CSV traffic memakai `csvSafe`.
+- SweetAlert2 dipin versi; xlsx dipindah ke CDN resmi SheetJS `0.20.3` dan CSP diupdate.
 
-### Fase 8 - Bersih-bersih (di commit fase 8)
-- (akan diisi setelah fase 8)
+### Fase 8 - Bersih-bersih
+- Hapus `backend/app.js.backup`, `test_server.js`, dan route duplikat `backend/routes/apiV1.js`.
+- `package.json` test script diganti ke syntax check backend inti.
+
+### Fase 9 - Verifikasi
+- `scripts/security-smoke-test.mjs`: smoke test read-only (auth gate, owner check, cron fail-closed).
 
 ## Utang teknis tersisa
 - CSP masih memakai `'unsafe-inline'` (ada inline script/onclick di frontend) dan perlu migrasi nonce/hash.
@@ -94,9 +106,27 @@ Di Supabase Dashboard (project yang dipakai):
 
 Catatan: jangan tempel nilai secret ke chat/log/commit. Simpan di Vercel Environment Variables dan `.env` lokal (yang sudah di-ignore).
 
+## Keputusan tambahan (asumsi)
+- Karena user memilih login siswa tetap aktif, server mengizinkan login siswa tetapi guard endpoint tetap mengikuti matriks. Halaman dashboard/admin tetap ditolak di API untuk siswa (403) kecuali endpoint owner-NIS.
+- Karena user memilih flow tap keluar jangan diubah, validasi keamanan ditambahkan tanpa mengubah state machine tap.
+- `register-bulk` menerima role `student|teacher` (sesuai enum spec) namun endpoint tetap teacher/admin-only.
+
 ## Status verifikasi sementara
 - `node --check` lulus untuk file backend yang diubah pada fase 1-5.
 - Smoke test lokal fase 1 lulus untuk 401/403/owner-check dasar (tanpa mutasi DB).
 - Smoke test fase 2 memastikan respons user tidak mengandung field `password`.
 - Smoke test fase 4 memastikan cron endpoint fail-closed / 401 untuk secret salah.
 - Uji penuh dengan Supabase dev env belum dijalankan karena env dev belum disediakan di workspace ini.
+
+
+## Panduan cepat env Supabase (untuk user)
+1. Buka https://supabase.com/dashboard lalu pilih project.
+2. **SUPABASE_URL**: Settings (ikon gear) > API > *Project URL*.
+3. **SUPABASE_SERVICE_ROLE_KEY**: Settings > API > *Project API keys* > copy **service_role** (secret). Simpan hanya di server/Vercel env, jangan di frontend.
+4. (Opsional) **DATABASE_URL**: Settings > Database > Connection string (untuk tool migrasi lokal).
+5. Buat `JWT_SECRET` sendiri (random >= 32 char), mis. lewat password manager/generator; jangan pakai key Supabase.
+6. Isi `.env` lokal dari `.env.example` (file `.env` sudah di-ignore). Untuk Vercel: Project > Settings > Environment Variables.
+
+## Catatan penting
+- Saya tidak membaca/menyalin isi `.env`. Saya juga tidak menjalankan SQL migrasi RLS.
+- Tes lokal yang dilakukan bersifat read-only; namun environment lokal yang aktif mungkin menunjuk ke DB yang dikonfigurasi di `.env`. Jangan gunakan env production untuk pengujian.
