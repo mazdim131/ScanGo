@@ -685,7 +685,8 @@ async function loadTableSiswa() {
 
     if (!response.ok) {
       const errResult = await response.json().catch(() => ({}));
-      tableBody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:red;">Gagal memuat data siswa: ${errResult.message || response.statusText}</td></tr>`;
+      const errMsg = escapeHtml(errResult.message || response.statusText || "Error");
+      tableBody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:red;">Gagal memuat data siswa: ${errMsg}</td></tr>`;
       return;
     }
 
@@ -789,19 +790,19 @@ function renderTable() {
     row.innerHTML = `
         <td>${(page - 1) * TABLE_PAGE_SIZE + index + 1}</td>
         <td>
-          <strong>${user.username}</strong><br>
-          <small style="color:var(--color-teks-sub);">${user.nis}</small>
-          <small style="color:var(--color-teks-sub);">${user.rayon}</small> 
+          <strong>${escapeHtml(user.username)}</strong><br>
+          <small style="color:var(--color-teks-sub);">${escapeHtml(user.nis)}</small>
+          <small style="color:var(--color-teks-sub);">${escapeHtml(user.rayon)}</small> 
           <span class="badge-${user.role === "teacher" ? "guru" : "siswa"}">${user.role === "teacher" ? "Guru" : "Siswa"}</span>
         </td>
-        <td>${user.kelas || ""} ${user.rombel || "-"}</td>
-        <td><code>${user.idcard}</code></td>
+        <td>${escapeHtml(user.kelas || "")} ${escapeHtml(user.rombel || "-")}</td>
+        <td><code>${escapeHtml(user.idcard)}</code></td>
         <td><span class="status-aktif">Aktif</span></td>
-        <td>${user.whatsapp}</td>
+        <td>${escapeHtml(user.whatsapp)}</td>
         <td>
-          <button class= "btn-detail btn btn-secondary btn-sm" data-id="${user.id}" data-nis="${user.nis}" data-email="${userEmail}"><i class="bi bi-eye"></i></button>
-          <button class="btn-edit btn btn-primary btn-sm" data-id="${user.id}" data-nis="${user.nis}" data-email="${userEmail}"><i class="bi bi-pencil-square"></i></button>
-          <button class="btn-delete btn btn-danger btn-sm" data-id="${user.id}" data-nis="${user.nis}"><i class="bi bi-trash"></i></button>
+          <button class= "btn-detail btn btn-secondary btn-sm" data-id="${escapeHtml(user.id)}" data-nis="${escapeHtml(user.nis)}" data-email="${escapeHtml(userEmail)}"><i class="bi bi-eye"></i></button>
+          <button class="btn-edit btn btn-primary btn-sm" data-id="${escapeHtml(user.id)}" data-nis="${escapeHtml(user.nis)}" data-email="${escapeHtml(userEmail)}"><i class="bi bi-pencil-square"></i></button>
+          <button class="btn-delete btn btn-danger btn-sm" data-id="${escapeHtml(user.id)}" data-nis="${escapeHtml(user.nis)}"><i class="bi bi-trash"></i></button>
         </td>
       `;
     tableBody.appendChild(row);

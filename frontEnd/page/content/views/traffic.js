@@ -720,27 +720,28 @@ function renderTrafficViews(data) {
             <tr>
               <td class="text-muted small">${(currentPage - 1) * TRAFFIC_LOG_PAGE_SIZE + index + 1}</td>
               <td>
-                <span class="time-mono">${log.time_wib || "-"}</span>
+                <span class="time-mono">${escapeHtml(log.time_wib || "-")}</span>
               </td>
               <td>
                 ${jedaHTML}
               </td>
               <td class="fw-semibold">
-                <i class="bi bi-person me-1 text-primary"></i> ${log.username || "Siswa"}
+                <i class="bi bi-person me-1 text-primary"></i> ${escapeHtml(log.username || "Siswa")}
               </td>
               <td>
-                <span class="badge bg-light text-dark border">${log.nis || "-"}</span>
+                <span class="badge bg-light text-dark border">${escapeHtml(log.nis || "-")}</span>
               </td>
               <td>
-                <span class="time-mono small text-secondary">${log.idcard || "-"}</span>
+                <span class="time-mono small text-secondary">${escapeHtml(log.idcard || "-")}</span>
               </td>
               <td>
-                <span>${log.rombel || "-"}</span>
+                <span>${escapeHtml(log.rombel || "-")}</span>
               </td>
               <td class="text-center">${typeBadge}</td>
-              <td class="small text-muted">${log.mac_address || "RFID Reader"}</td>
+              <td class="small text-muted">${escapeHtml(log.mac_address || "RFID Reader")}</td>
               <td class="text-center">
-                <span class="badge bg-light text-secondary border">${log.status || "Hadir"}</span>
+                <span class="badge bg-light text-secondary border">${escapeHtml(log.status || "Hadir")}</span>
+                <div class="small text-muted">${escapeHtml(log.note || "")}</div>
               </td>
             </tr>
           `;
@@ -820,13 +821,13 @@ function exportTrafficToCSV() {
   csv += `TABEL 1: ANALISIS WAKTU PUNCAK ABSENSI\n`;
   csv += `No,Rentang Jam,Total Tap,Rata-rata Jeda,Jeda Tercepat,Jeda Terlama,Persentase,Status Kepadatan\n`;
   (data.peak_analysis || []).forEach((row) => {
-    csv += `"${row.no}","${row.time_range}","${row.total_taps}","${row.avg_jeda_formatted}","${row.min_jeda_formatted}","${row.max_jeda_formatted}","${row.percentage}%","${row.status}"\n`;
+    csv += [row.no,row.time_range,row.total_taps,row.avg_jeda_formatted,row.min_jeda_formatted,row.max_jeda_formatted,`${row.percentage}%`,row.status].map(v=>window.csvSafe?window.csvSafe(v):`"${String(v??'').replace(/"/g,'""')}"`).join(',') + '\n';
   });
 
   csv += `\nTABEL 2: LOG RIWAYAT TAP KARTU BERURUTAN\n`;
   csv += `No,Waktu Tap WIB,Jeda Detik,Jeda Format,Nama Siswa,NIS,RFID IDCard,Rombel,Tipe Tap,Reader,Status\n`;
   (data.tap_logs || []).forEach((log, idx) => {
-    csv += `"${idx + 1}","${log.time_wib || "-"}","${log.jeda_seconds ?? "-"}","${log.jeda_formatted || "-"}","${log.username || "-"}","${log.nis || "-"}","${log.idcard || "-"}","${log.rombel || "-"}","${log.type_label || log.type}","${log.mac_address || "-"}","${log.status || "-"}"\n`;
+    csv += [idx+1,log.time_wib||'-',log.jeda_seconds??'-',log.jeda_formatted||'-',log.username||'-',log.nis||'-',log.idcard||'-',log.rombel||'-',log.type_label||log.type,log.mac_address||'-',log.status||'-'].map(v=>window.csvSafe?window.csvSafe(v):`"${String(v??'').replace(/"/g,'""')}"`).join(',') + '\n';
   });
 
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });

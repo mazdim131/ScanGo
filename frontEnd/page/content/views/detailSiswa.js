@@ -89,36 +89,36 @@ function initDetailSiswaListener(routerState) {
           : "-";
 
       document.getElementById("profileInfo").innerHTML = `
-            <div class="detail-name">${user.username}</div>
-            <div class="detail-nis-code">NIS: ${user.nis}</div>
+            <div class="detail-name">${escapeHtml(user.username)}</div>
+            <div class="detail-nis-code">NIS: ${escapeHtml(user.nis)}</div>
             <div class="detail-badges">
-                <span class="badge-role">${roleLabel}</span>
+                <span class="badge-role">${escapeHtml(roleLabel)}</span>
                 <span class="badge-status-aktif">Aktif</span>
             </div>
             <div class="detail-info-grid">
                 <div class="detail-info-row">
                     <span class="detail-info-label">Kelas</span>
-                    <span class="detail-info-value">${user.kelas ? user.kelas.replace("_", " - ") : "-"}</span>
+                    <span class="detail-info-value">${escapeHtml(user.kelas ? String(user.kelas).replace("_", " - ") : "-")}</span>
                 </div>
                 <div class="detail-info-row">
                     <span class="detail-info-label">Rombel</span>
-                    <span class="detail-info-value">${user.rombel ? user.rombel.replace("_", " PPLG ") : "-"}</span>
+                    <span class="detail-info-value">${escapeHtml(user.rombel ? String(user.rombel).replace("_", " PPLG ") : "-")}</span>
                 </div>
                 <div class="detail-info-row">
                     <span class="detail-info-label">Rayon</span>
-                    <span class="detail-info-value">${user.rayon ? user.rayon.replace("_", " - ") : "-"}</span>
+                    <span class="detail-info-value">${escapeHtml(user.rayon ? String(user.rayon).replace("_", " - ") : "-")}</span>
                 </div>
                 <div class="detail-info-row">
                     <span class="detail-info-label">Jenis Kelamin</span>
-                    <span class="detail-info-value">${user.jenisKelamin || "-"}</span>
+                    <span class="detail-info-value">${escapeHtml(user.jenisKelamin || "-")}</span>
                 </div>
                 <div class="detail-info-row">
                     <span class="detail-info-label">Email</span>
-                    <span class="detail-info-value" style="font-size:0.75rem; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${user.email || "-"}</span>
+                    <span class="detail-info-value" style="font-size:0.75rem; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(user.email || "-")}</span>
                 </div>
                 <div class="detail-info-row">
                     <span class="detail-info-label">UID RFID</span>
-                    <span class="detail-info-value rfid-badge">${user.idcard || "-"}</span>
+                    <span class="detail-info-value rfid-badge">${escapeHtml(user.idcard || "-")}</span>
                 </div>
             </div>
             <div class="detail-stats-row">
@@ -184,11 +184,11 @@ function initDetailSiswaListener(routerState) {
 
           return `
                 <tr>
-                    <td><strong>${tanggal}</strong></td>
-                    <td><span class="jam-badge-masuk">${jamMasuk}</span></td>
-                    <td><span class="jam-badge-keluar">${jamKeluar}</span></td>
-                    <td>${durasi}</td>
-                    <td><span class="${statusClass}">${att.status || "Hadir"}</span></td>
+                    <td><strong>${escapeHtml(tanggal)}</strong></td>
+                    <td><span class="jam-badge-masuk">${escapeHtml(jamMasuk)}</span></td>
+                    <td><span class="jam-badge-keluar">${escapeHtml(jamKeluar)}</span></td>
+                    <td>${escapeHtml(durasi)}</td>
+                    <td><span class="${statusClass}">${escapeHtml(att.status || "Hadir")}</span></td>
                 </tr>
             `;
         })

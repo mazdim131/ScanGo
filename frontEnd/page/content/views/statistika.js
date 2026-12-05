@@ -438,7 +438,7 @@ function buildAbsentRow(s) {
   row.className = "rank-item";
   row.innerHTML = `
       <div class="avatar"></div>
-      <div class="rank-info"><div class="nm">${s.name}</div><div class="rb">${s.rombel || '-'}</div></div>
+      <div class="rank-info"><div class="nm">${escapeHtml(s.name)}</div><div class="rb">${escapeHtml(s.rombel || '-')}</div></div>
       ${tagHtml}`;
   return row;
 }
@@ -973,7 +973,7 @@ window.initGrafikListener = async function () {
 
       row.innerHTML = `
       <div class="avatar"></div>
-      <div class="rank-info"><div class="nm">${s.name}</div><div class="rb">${s.rombel || '-'}</div></div>
+      <div class="rank-info"><div class="nm">${escapeHtml(s.name)}</div><div class="rb">${escapeHtml(s.rombel || '-')}</div></div>
       ${tag}`;
       list.appendChild(row);
     });
@@ -1124,7 +1124,7 @@ window.initGrafikListener = async function () {
         const badgeColor = s.absentCount >= 8 ? '#DC2626' : s.absentCount >= 5 ? '#F0973C' : '#D97706';
         row.innerHTML = `
           <div class="avatar"></div>
-          <div class="rank-info"><div class="nm">${s.name}</div><div class="rb">${s.rombel || '-'}</div></div>
+          <div class="rank-info"><div class="nm">${escapeHtml(s.name)}</div><div class="rb">${escapeHtml(s.rombel || '-')}</div></div>
           <span class="rank-tag" style="background:${badgeColor}20;color:${badgeColor};border:1px solid ${badgeColor}40;">${s.absentCount}x absen</span>`;
         list.appendChild(row);
       });
