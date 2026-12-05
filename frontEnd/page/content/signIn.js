@@ -108,7 +108,7 @@ try {
 
     const userRole = data.user.role ? data.user.role.trim().toLowerCase() : "";
 
-    sessionStorage.setItem("token", data.token);
+    sessionStorage.removeItem("token");
     sessionStorage.setItem("role", data.user.role);
     sessionStorage.setItem("username", data.user.username || data.user.email);
     showToast("Login Berhasil! Selamat Datang.", "success");

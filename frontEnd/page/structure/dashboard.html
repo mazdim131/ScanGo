@@ -225,13 +225,32 @@
         <script>
             (function () {
                 const origFetch = window.fetch;
+                function isAllowed(url) {
+                    try {
+                        const resolved = new URL(url, window.location.origin);
+                        if (resolved.origin === window.location.origin) return true;
+                        const apiBase = window.API_BASE;
+                        if (apiBase) {
+                            const apiOrigin = new URL(apiBase, window.location.origin).origin;
+                            return resolved.origin === apiOrigin;
+                        }
+                        return false;
+                    } catch (e) {
+                        return false;
+                    }
+                }
                 window.fetch = function (url, options) {
                     options = options || {};
-                    options.headers = options.headers || {};
-                    options.credentials = options.credentials || "include";
-                    const token = sessionStorage.getItem("token");
-                    if (token && !options.headers["Authorization"]) {
-                        options.headers["Authorization"] = "Bearer " + token;
+                    if (typeof url === "string" && isAllowed(url)) {
+                        options.headers = options.headers || {};
+                        options.credentials = options.credentials || "include";
+                        if (!options.headers["X-Requested-With"]) {
+                            options.headers["X-Requested-With"] = "fetch";
+                        }
+                        const token = sessionStorage.getItem("token");
+                        if (token && !options.headers["Authorization"]) {
+                            options.headers["Authorization"] = "Bearer " + token;
+                        }
                     }
                     return origFetch.call(this, url, options);
                 };

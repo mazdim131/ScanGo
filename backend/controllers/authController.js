@@ -126,16 +126,17 @@ const login = async (req, res) => {
       { expiresIn: "8h" },
     );
 
-    res.cookie("token", token, {
+    const cookieOptions = {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       maxAge: 8 * 60 * 60 * 1000,
-    });
+      path: "/",
+    };
+    res.cookie("token", token, cookieOptions);
 
     return res.status(200).json({
       message: "Login berhasil!",
-      token,
       user: {
         id: user.id,
         email: user.email,

@@ -20,11 +20,24 @@ const verifyToken = require("./middlewares/authMiddleware");
 const verifyAdmin = require("./middlewares/adminMiddleware");
 
 const app = express();
+app.set("trust proxy", 1);
 
 const ORIGIN_FRONTEND = (process.env.CORS_ORIGIN || "")
   .split(",")
   .map((s) => s.trim())
   .filter(Boolean);
+
+const isSameOrigin = (req) => {
+  const origin = req.get("Origin");
+  if (!origin) return true;
+  const reqHost = req.get("host");
+  if (!reqHost) return false;
+  try {
+    return new URL(origin).host === reqHost;
+  } catch (e) {
+    return false;
+  }
+};
 
 // Helmet & body parser harus dipasang sebelum route
 app.use(
@@ -66,6 +79,16 @@ app.use(
     });
   }),
 );
+
+// CSRF protection for non-GET API requests (defense-in-depth with SameSite cookies)
+app.use("/api", (req, res, next) => {
+  const method = (req.method || "GET").toUpperCase();
+  if (["GET", "HEAD", "OPTIONS"].includes(method)) return next();
+  if (req.get("X-Requested-With") === "fetch") return next();
+  const origin = req.get("Origin");
+  if (origin && (ORIGIN_FRONTEND.includes(origin) || isSameOrigin(req))) return next();
+  return res.status(403).json({ success: false, message: "Permintaan tidak valid." });
+});
 
 // Rate limiter global sebelum route API
 const globalLimiter = rateLimit({
