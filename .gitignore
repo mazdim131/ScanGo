@@ -1,8 +1,7 @@
-# .env
-# .env.local
+﻿.env
+.env.*
+!.env.example
 config/credentials.json
-
-
 
 node_modules/
 venv/

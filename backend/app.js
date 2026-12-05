@@ -7,6 +7,11 @@ const fs = require("fs");
 const path = require("path");
 require("dotenv").config();
 
+const jwtSecret = process.env.JWT_SECRET || "";
+if (!jwtSecret || jwtSecret.length < 32) {
+  throw new Error("JWT_SECRET wajib diatur dan minimal 32 karakter.");
+}
+
 const dataRoutes = require("./routes/dataRoutes");
 const authRoutes = require("./routes/authRoutes");
 const adminRoutes = require("./routes/adminRoutes");
