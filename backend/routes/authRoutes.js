@@ -1,58 +1,41 @@
-const express = require("express");
+﻿const express = require("express");
 const router = express.Router();
 const rateLimit = require("express-rate-limit");
 const authController = require("../controllers/authController");
-const verifyToken = (req, res, next) => next();
+const verifyToken = require("../middlewares/authMiddleware");
+const verifyAdmin = require("../middlewares/adminMiddleware");
 
 const loginLimiter = rateLimit({
-  windowMs: 30 * 1000,
-  max: 10,
-  message: { message: "Terlalu banyak percobaan login! Coba Kembali nanti." },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
-const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100,
-  message: {
-    success: false,
-    message: "Terlalu banyak aksi dilakukan! Tolong beri jeda beberapa saat.",
-  },
+  max: 10,
+  message: { success: false, message: "Terlalu banyak percobaan login. Coba lagi nanti." },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const registerLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: { success: false, message: "Terlalu banyak permintaan registrasi. Coba lagi nanti." },
   standardHeaders: true,
   legacyHeaders: false,
 });
 
 /**
- * @route POST /api/v1/auth/register
+ * @route POST /api/auth/register
  * @desc Register new user (public, rate-limited)
- * @access Public
  */
-router.post("/register", apiLimiter, authController.register);
+router.post("/register", registerLimiter, authController.register);
 
 /**
- * @route POST /api/v1/auth/login
+ * @route POST /api/auth/login
  * @desc Login user (public, rate-limited)
- * @access Public
  */
 router.post("/login", loginLimiter, authController.login);
 
 /**
- * @route GET /api/v1/auth/test-vip
- * @desc Test VIP access (authenticated users)
- * @access Private
- */
-router.get("/test-vip", apiLimiter, verifyToken, (req, res) => {
-  res.status(200).json({
-    message: "Berhasil masuk ke ruangan vip!",
-    userAkses: req.user,
-  });
-});
-
-/**
- * @route POST /api/v1/auth/logout
+ * @route POST /api/auth/logout
  * @desc Logout user (clears cookie)
- * @access Public
  */
 router.post("/logout", (req, res) => {
   res.clearCookie("token", {
@@ -62,5 +45,11 @@ router.post("/logout", (req, res) => {
   });
   res.json({ success: true, message: "Logout berhasil!" });
 });
+
+/**
+ * @route POST /api/auth/register-bulk
+ * @desc Bulk register users (teacher/admin only)
+ */
+router.post("/register-bulk", verifyToken, verifyAdmin, authController.registerBulk);
 
 module.exports = router;

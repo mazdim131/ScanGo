@@ -1,6 +1,8 @@
-const supabase = require("../config/db");
+﻿const supabase = require("../config/db");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+
+const DUMMY_BCRYPT_HASH = "$2b$10$CwTycUXWue0Thq9StjUM0uJ8uJ5v1rQj8r7m1s1rQj8r7m1s1rQj8";
 
 const resolveUserRole = (role, req) => {
   const requested = String(role || "").trim().toLowerCase();
@@ -30,7 +32,7 @@ const resolveUserRole = (role, req) => {
           return "teacher";
         }
       } catch (error) {
-        // token tidak valid → perlakukan sebagai registrasi publik
+        // token tidak valid -> perlakukan sebagai registrasi publik
       }
     }
   }
@@ -53,7 +55,7 @@ const register = async (req, res) => {
       !userRole ||
       !rombel ||
       !nis ||
-      !whatsapp || 
+      !whatsapp ||
       !rayon ||
       !jenisKelamin ||
       (!isTeacher && !kelas)
@@ -98,10 +100,6 @@ const register = async (req, res) => {
 
     const nisNum = Number(nis);
 
-    // Registrasi publik dibatasi ke role student/user.
-    // Role "teacher" diizinkan bila request berasal dari admin/guru yang login.
-    // Registrasi publik dibatasi ke role student/user.
-    // Role "teacher" diizinkan bila request berasal dari admin/guru yang login.
     const { data, error } = await supabase
       .from("users")
       .insert([
@@ -116,27 +114,16 @@ const register = async (req, res) => {
           whatsapp: whatsapp,
           rayon: rayon,
           kelas: isTeacher && !kelas ? null : kelas,
-          jenisKelamin: jenisKelamin
+          jenisKelamin: jenisKelamin,
         },
       ])
-      .select();
+      .select("id, email, role, username, idcard, rombel, nis, whatsapp, rayon, kelas, jenisKelamin");
 
     if (error) throw error;
 
     return res.status(201).json({
       message: "Registrasi berhasil!",
-      user: {
-        id: data[0].id,
-        email: data[0].email,
-        role: data[0].role,
-        username: data[0].username,
-        idcard: data[0].idcard,
-        rombel: data[0].rombel,
-        nis: data[0].nis,
-        whatsapp: data[0].whatsapp,
-        rayon: data[0].rayon,
-        kelas: data[0].kelas
-      },
+      user: data[0],
     });
   } catch (error) {
     console.error("Error Register: ", error.message);
@@ -158,18 +145,21 @@ const login = async (req, res) => {
 
     const { data: user, error } = await supabase
       .from("users")
-      .select("*")
+      .select("id, email, password, role, username, idcard, rombel, nis, whatsapp, rayon, kelas")
       .eq("email", email)
       .maybeSingle();
 
-    if (error || !user) {
-      return res.status(401).json({
-        message: "Email atau password salah!",
+    if (error) {
+      console.error("Error Login lookup:", error.message);
+      return res.status(500).json({
+        message: "Terjadi kesalahan pada server.",
       });
     }
 
-    const isPasswordValid = await bcrypt.compare(password, user.password);
-    if (!isPasswordValid) {
+    // Perbandingan palsu saat user tidak ditemukan agar waktu respons seragam.
+    const passwordHash = user?.password || DUMMY_BCRYPT_HASH;
+    const isPasswordValid = await bcrypt.compare(String(password), passwordHash);
+    if (!user || !isPasswordValid) {
       return res.status(401).json({
         message: "Email atau password salah!",
       });
@@ -180,23 +170,17 @@ const login = async (req, res) => {
         id: user.id,
         email: user.email,
         role: user.role,
-        username: user.username,
-        idcard: user.idcard,
-        rombel: user.rombel,
         nis: user.nis,
-        whatsapp: user.whatsapp,
-        rayon: user.rayon,
-        kelas: user.kelas
       },
       process.env.JWT_SECRET,
-      { expiresIn: "24h" },
+      { expiresIn: "8h" },
     );
 
     res.cookie("token", token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
-      maxAge: 24 * 60 * 60 * 1000,
+      maxAge: 8 * 60 * 60 * 1000,
     });
 
     return res.status(200).json({
@@ -212,7 +196,7 @@ const login = async (req, res) => {
         nis: user.nis,
         whatsapp: user.whatsapp,
         rayon: user.rayon,
-        kelas: user.kelas
+        kelas: user.kelas,
       },
     });
   } catch (error) {
@@ -223,7 +207,49 @@ const login = async (req, res) => {
   }
 };
 
+const registerBulk = async (req, res) => {
+  try {
+    const { users } = req.body;
+    if (!users || !Array.isArray(users) || users.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Data users tidak valid atau kosong!",
+      });
+    }
+
+    const usersNormalized = users.map((u) => ({
+      ...u,
+      idcard: u.idcard !== "" && u.idcard != null ? String(u.idcard).trim() : null,
+      nis: u.nis !== "" && u.nis != null ? Number(u.nis) : null,
+    }));
+
+    const hasNonNumeric = users.some(
+      (u) => u.nis !== "" && u.nis != null && !/^\d+$/.test(String(u.nis)),
+    );
+
+    if (hasNonNumeric) {
+      return res.status(400).json({
+        success: false,
+        message: "Terdapat data dengan NIS yang bukan angka!",
+      });
+    }
+
+    const { data, error } = await supabase.from("users").insert(usersNormalized).select("id, username, email, role, nis");
+    if (error) throw error;
+
+    res.json({
+      success: true,
+      message: `${data.length} data berhasil disimpan!`,
+      data,
+    });
+  } catch (error) {
+    console.error("Error register-bulk:", error.message);
+    res.status(500).json({ success: false, message: "Terjadi kesalahan saat menyimpan data." });
+  }
+};
+
 module.exports = {
   register,
   login,
+  registerBulk,
 };

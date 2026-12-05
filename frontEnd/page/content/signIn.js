@@ -108,22 +108,6 @@ try {
 
     const userRole = data.user.role ? data.user.role.trim().toLowerCase() : "";
 
-    if (userRole === "student" || userRole === "siswa") {
-      showToast("Akses ditolak! Akun Student tidak diizinkan masuk ke panel ini.", "danger");
-      Swal.fire({
-        title: "Login Gagal",
-        text: "Anda tidak memiliki hak akses administrator.",
-        icon: "error",
-        draggable: true,
-        customClass: {
-          popup: "sweetalert-popup",
-          confirmButton: "sweetalert-btn-error",
-        },
-        buttonsStyling: false,
-      });
-      return;
-    }
-
     sessionStorage.setItem("token", data.token);
     sessionStorage.setItem("role", data.user.role);
     sessionStorage.setItem("username", data.user.username || data.user.email);
@@ -139,11 +123,11 @@ try {
       },
       buttonsStyling: false,
     }).then(() => {
-      if (userRole === "teacher") {
-        showToast("Menuju halaman dashboard (Admin)", "success");
+      if (userRole === "teacher" || userRole === "admin") {
+        showToast("Menuju halaman dashboard", "success");
         window.location.href = "/frontEnd/page/structure/dashboard.html";
       } else {
-        showToast("Menuju halaman index", "success");
+        showToast("Menuju halaman utama", "success");
         window.location.href = "/index.html";
       }
     });
