@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node backend/app.js",
     "dev": "node backend/app.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --check backend/app.js && node --check backend/controllers/authController.js && node --check backend/controllers/attendanceController.js && node --check backend/controllers/userController.js"
   },
   "repository": {
     "type": "git",
