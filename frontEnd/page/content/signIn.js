@@ -111,7 +111,11 @@
         if (!response.ok) throw new Error(data.message || "Gagal Login!");
 
         const userRole = data.user.role ? data.user.role.trim().toLowerCase() : "";
-        sessionStorage.removeItem("token");
+        if (data.token) {
+          sessionStorage.setItem("token", data.token);
+        } else {
+          sessionStorage.removeItem("token");
+        }
         sessionStorage.setItem("role", data.user.role);
         sessionStorage.setItem("username", data.user.username || data.user.email);
         showToast("Login Berhasil! Selamat Datang.", "success");

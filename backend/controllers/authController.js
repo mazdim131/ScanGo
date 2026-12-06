@@ -135,7 +135,7 @@ const login = async (req, res) => {
     };
     res.cookie("token", token, cookieOptions);
 
-    return res.status(200).json({
+    const responsePayload = {
       message: "Login berhasil!",
       user: {
         id: user.id,
@@ -149,7 +149,13 @@ const login = async (req, res) => {
         rayon: user.rayon,
         kelas: user.kelas,
       },
-    });
+    };
+    // Dev-only fallback for cross-origin local setups (e.g. Live Server :5501 -> API :3000)
+    if (process.env.NODE_ENV !== "production") {
+      responsePayload.token = token;
+    }
+
+    return res.status(200).json(responsePayload);
   } catch (error) {
     console.error("Error Login: ", error.message);
     return res.status(500).json({ message: "Terjadi kesalahan pada server." });
