@@ -1,6 +1,6 @@
 ﻿const express = require("express");
 const router = express.Router();
-const rateLimit = require("express-rate-limit");
+const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
 const authController = require("../controllers/authController");
 const verifyToken = require("../middlewares/authMiddleware");
 const verifyAdmin = require("../middlewares/adminMiddleware");
@@ -13,7 +13,7 @@ const loginLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => {
-    const ip = req.ip || req.socket?.remoteAddress || "unknown";
+    const ip = ipKeyGenerator(req.ip || "");
     const email = String(req.body?.email || "").trim().toLowerCase();
     return `${ip}:${email}`;
   },
