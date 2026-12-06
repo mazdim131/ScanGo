@@ -170,7 +170,7 @@
                                         const msg = String((body && (body.message || body.error)) || "");
                                         if (res.status === 401 || msg.includes("Token tidak ditemukan") || msg.includes("tidak valid")) {
                                             const next = encodeURIComponent(window.location.pathname + window.location.search + window.location.hash);
-                                            window.location.href = "/signin?next=" + next;
+                                            window.location.href = "/frontEnd/page/structure/signIn.html?next=" + next;
                                         }
                                     } catch (e) {}
                                 }
