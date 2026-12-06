@@ -733,7 +733,12 @@ function renderTable() {
   }
 
   if (window.tableRoleFilter) {
-    rows = rows.filter((u) => String(u.role || "") === window.tableRoleFilter);
+    rows = rows.filter((u) => {
+      const r = String(u.role || "").trim().toLowerCase();
+      if (window.tableRoleFilter === "teacher") return r === "teacher" || r === "guru" || r === "admin";
+      if (window.tableRoleFilter === "student") return r === "student" || r === "siswa" || r === "user";
+      return r === window.tableRoleFilter;
+    });
   }
 
   if (tableSearchQuery) {
@@ -1045,8 +1050,13 @@ function initExportExcelListener() {
       let rows = (window.tableAllData || []).slice();
 
       if (window.tableRoleFilter) {
-        rows = rows.filter((u) => String(u.role || "") === window.tableRoleFilter);
-      }
+    rows = rows.filter((u) => {
+      const r = String(u.role || "").trim().toLowerCase();
+      if (window.tableRoleFilter === "teacher") return r === "teacher" || r === "guru" || r === "admin";
+      if (window.tableRoleFilter === "student") return r === "student" || r === "siswa" || r === "user";
+      return r === window.tableRoleFilter;
+    });
+  }
 
       if (window.tableSearchQuery) {
         const q = window.tableSearchQuery.toLowerCase();
