@@ -49,7 +49,7 @@ function navigateTo(page) {
       if (typeof window.renderSignIn === "function") {
         window.renderSignIn({ redirectTo: routerState.redirectAfterLogin || "" });
       } else {
-        window.location.href = "/signin?next=" + encodeURIComponent(window.location.pathname);
+        window.location.href = "/frontEnd/page/structure/signIn.html?next=" + encodeURIComponent(window.location.pathname);
       }
       break;
     case "input-siswa":
