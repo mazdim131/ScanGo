@@ -10,6 +10,14 @@
     {
       "source": "/api/(.*)",
       "destination": "/api/index"
+    },
+    {
+      "source": "/signin",
+      "destination": "/frontEnd/page/structure/signIn.html"
+    },
+    {
+      "source": "/sign-in",
+      "destination": "/frontEnd/page/structure/signIn.html"
     }
   ],
   "headers": [

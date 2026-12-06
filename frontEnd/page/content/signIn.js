@@ -11,7 +11,7 @@ content.innerHTML = `
                 </div>
 
                 <h1>Masuk</h1>
-                <p class="subtitle">Masuk untuk memulai absensi</p>
+                <p class="subtitle"></p>
 
                 <div class="field-group">
                     <label for="email">Email</label>
@@ -126,17 +126,16 @@ try {
       const params = new URLSearchParams(window.location.search);
       const next = params.get("next");
       const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : null;
-      if (safeNext) {
-        window.location.href = safeNext;
+      const isTeacher = userRole === "teacher" || userRole === "admin";
+
+      if (isTeacher) {
+        showToast("Menuju halaman dashboard", "success");
+        window.location.href = safeNext || "/frontEnd/page/structure/dashboard.html";
         return;
       }
-      if (userRole === "teacher" || userRole === "admin") {
-        showToast("Menuju halaman dashboard", "success");
-        window.location.href = "/frontEnd/page/structure/dashboard.html";
-      } else {
-        showToast("Menuju halaman utama", "success");
-        window.location.href = "/index.html";
-      }
+
+      showToast("Menuju halaman utama", "success");
+      window.location.href = "/index.html";
     });
   } catch (error) {
     showToast(`Error: ${error.message}`, "danger");
