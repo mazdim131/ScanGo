@@ -5,7 +5,7 @@ if (typeof window.routerState === "undefined") {
 
 function isLoggedIn() {
   const role = String(sessionStorage.getItem("role") || "").trim().toLowerCase();
-  return role === "teacher" || role === "admin";
+  return !!role;
 }
 
 function requireLoginFor(page) {

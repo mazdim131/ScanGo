@@ -129,17 +129,18 @@
 
           // SPA redirect target (dashboard router)
           if (redirectTo && typeof window.navigateTo === "function") {
-            if (isTeacher) {
-              window.navigateTo(redirectTo);
-            } else {
-              window.location.href = "/index.html";
-            }
+            window.navigateTo(redirectTo);
+            return;
+          }
+
+          if (next) {
+            window.location.href = next;
             return;
           }
 
           if (isTeacher) {
             showToast("Menuju halaman dashboard", "success");
-            window.location.href = next || "/frontEnd/page/structure/dashboard.html";
+            window.location.href = "/frontEnd/page/structure/dashboard.html";
             return;
           }
 
