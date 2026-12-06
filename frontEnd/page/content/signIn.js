@@ -1,5 +1,14 @@
-let content = document.getElementById("content");
-content.innerHTML = `
+﻿(function () {
+  function getSafeNext(next) {
+    return next && next.startsWith("/") && !next.startsWith("//") ? next : null;
+  }
+
+  window.renderSignIn = function (opts) {
+    const content = document.getElementById("content");
+    if (!content) return;
+    const redirectTo = opts && opts.redirectTo ? String(opts.redirectTo) : "";
+
+    content.innerHTML = `
         <div class="card animate__animated animate__zoomIn">
             <a href="/index.html" class="back-link"><i class="bi bi-house"></i> Kembali</a>
             <div class="left-panel">
@@ -11,7 +20,7 @@ content.innerHTML = `
                 </div>
 
                 <h1>Masuk</h1>
-                <p class="subtitle"></p>
+                <p class="subtitle">Masuk untuk memulai absensi</p>
 
                 <div class="field-group">
                     <label for="email">Email</label>
@@ -55,104 +64,108 @@ content.innerHTML = `
             </div>
           </div>
         </div>
-`;
+    `;
 
-const togglePassword = document.querySelector("#togglePassword");
-const password = document.querySelector("#password");
-
-togglePassword.addEventListener("click", function () {
-  const type =
-    password.getAttribute("type") === "password" ? "text" : "password";
-  password.setAttribute("type", type);
-  this.classList.toggle("bi-eye");
-  this.classList.toggle("bi-eye-slash");
-});
-
-const btnSignIn = document.querySelector(".btn-signin");
-const emailInput = document.querySelector("#email");
-const passwordInput = document.querySelector("#password");
-
-btnSignIn.addEventListener("click", async function (e) {
-  e.preventDefault();
-  const email = emailInput.value.trim();
-  const passwordValue = passwordInput.value.trim();
-
-  if (!email || !passwordValue) {
-    showToast("Email dan Password tidak boleh kosong!", "danger");
-    Swal.fire({
-      title: "Login Gagal",
-      icon: "error",
-      draggable: true,
-      customClass: {
-        popup: "sweetalert-popup",
-        confirmButton: "sweetalert-btn-error",
-      },
-      buttonsStyling: false,
-    });
-    return;
-  }
-
-  btnSignIn.innerText = "Memproses...";
-  btnSignIn.disabled = true;
-
-try {
-    const response = await fetch(`${API_BASE}/api/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ email: email, password: passwordValue }),
+    const togglePassword = document.querySelector("#togglePassword");
+    const password = document.querySelector("#password");
+    togglePassword.addEventListener("click", function () {
+      const type = password.getAttribute("type") === "password" ? "text" : "password";
+      password.setAttribute("type", type);
+      this.classList.toggle("bi-eye");
+      this.classList.toggle("bi-eye-slash");
     });
 
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || "Gagal Login!");
+    const btnSignIn = document.querySelector(".btn-signin");
+    const emailInput = document.querySelector("#email");
+    const passwordInput = document.querySelector("#password");
 
-    const userRole = data.user.role ? data.user.role.trim().toLowerCase() : "";
+    btnSignIn.addEventListener("click", async function (e) {
+      e.preventDefault();
+      const email = emailInput.value.trim();
+      const passwordValue = passwordInput.value.trim();
 
-    sessionStorage.removeItem("token");
-    sessionStorage.setItem("role", data.user.role);
-    sessionStorage.setItem("username", data.user.username || data.user.email);
-    showToast("Login Berhasil! Selamat Datang.", "success");
-
-    Swal.fire({
-      title: "Login Berhasil",
-      icon: "success",
-      draggable: true,
-      customClass: {
-        popup: "sweetalert-popup",
-        confirmButton: "sweetalert-btn-success",
-      },
-      buttonsStyling: false,
-    }).then(() => {
-      const params = new URLSearchParams(window.location.search);
-      const next = params.get("next");
-      const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : null;
-      const isTeacher = userRole === "teacher" || userRole === "admin";
-
-      if (isTeacher) {
-        showToast("Menuju halaman dashboard", "success");
-        window.location.href = safeNext || "/frontEnd/page/structure/dashboard.html";
+      if (!email || !passwordValue) {
+        showToast("Email dan Password tidak boleh kosong!", "danger");
+        Swal.fire({
+          title: "Login Gagal",
+          icon: "error",
+          draggable: true,
+          customClass: { popup: "sweetalert-popup", confirmButton: "sweetalert-btn-error" },
+          buttonsStyling: false,
+        });
         return;
       }
 
-      showToast("Menuju halaman utama", "success");
-      window.location.href = "/index.html";
+      btnSignIn.innerText = "Memproses...";
+      btnSignIn.disabled = true;
+
+      try {
+        const response = await fetch(`${API_BASE}/api/auth/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ email: email, password: passwordValue }),
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || "Gagal Login!");
+
+        const userRole = data.user.role ? data.user.role.trim().toLowerCase() : "";
+        sessionStorage.removeItem("token");
+        sessionStorage.setItem("role", data.user.role);
+        sessionStorage.setItem("username", data.user.username || data.user.email);
+        showToast("Login Berhasil! Selamat Datang.", "success");
+
+        Swal.fire({
+          title: "Login Berhasil",
+          icon: "success",
+          draggable: true,
+          customClass: { popup: "sweetalert-popup", confirmButton: "sweetalert-btn-success" },
+          buttonsStyling: false,
+        }).then(() => {
+          const params = new URLSearchParams(window.location.search);
+          const next = getSafeNext(params.get("next"));
+          const isTeacher = userRole === "teacher" || userRole === "admin";
+
+          // SPA redirect target (dashboard router)
+          if (redirectTo && typeof window.navigateTo === "function") {
+            if (isTeacher) {
+              window.navigateTo(redirectTo);
+            } else {
+              window.location.href = "/index.html";
+            }
+            return;
+          }
+
+          if (isTeacher) {
+            showToast("Menuju halaman dashboard", "success");
+            window.location.href = next || "/frontEnd/page/structure/dashboard.html";
+            return;
+          }
+
+          showToast("Menuju halaman utama", "success");
+          window.location.href = "/index.html";
+        });
+      } catch (error) {
+        showToast(`Error: ${error.message}`, "danger");
+        Swal.fire({
+          title: "Login Gagal",
+          text: error.message,
+          icon: "error",
+          draggable: true,
+          customClass: { popup: "sweetalert-popup", confirmButton: "sweetalert-btn-error" },
+          buttonsStyling: false,
+        });
+        console.error("Error: ", error.message);
+      } finally {
+        btnSignIn.innerText = "Masuk";
+        btnSignIn.disabled = false;
+      }
     });
-  } catch (error) {
-    showToast(`Error: ${error.message}`, "danger");
-    Swal.fire({
-      title: "Login Gagal",
-      text: error.message,
-      icon: "error",
-      draggable: true,
-      customClass: {
-        popup: "sweetalert-popup",
-        confirmButton: "sweetalert-btn-error",
-      },
-      buttonsStyling: false,
-    });
-    console.error("Error: ", error.message);
-  } finally {
-    btnSignIn.innerText = "Masuk";
-    btnSignIn.disabled = false;
+  };
+
+  // Auto-render for standalone signIn.html page
+  if (!window.__SIGNIN_SPA_MODE__) {
+    window.renderSignIn();
   }
-});
+})();
