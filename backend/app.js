@@ -72,14 +72,18 @@ app.use(
         }
       })();
 
-      allow = ORIGIN_FRONTEND.includes(origin) || sameOrigin;
+      const isLocalDevOrigin =
+        process.env.NODE_ENV !== "production" &&
+        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+
+      allow = ORIGIN_FRONTEND.includes(origin) || sameOrigin || isLocalDevOrigin;
     }
 
     callback(null, {
       origin: allow,
       credentials: true,
       methods: ["GET", "POST", "PUT", "DELETE"],
-      allowedHeaders: ["Content-Type", "Authorization", "api-token"],
+      allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "api-token"],
     });
   }),
 );
