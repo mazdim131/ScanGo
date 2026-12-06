@@ -22,6 +22,10 @@ const verifyAdmin = require("./middlewares/adminMiddleware");
 const app = express();
 app.set("trust proxy", 1);
 
+// Static frontend assets (for local dev / direct server usage)
+app.use("/frontEnd", express.static(path.join(__dirname, "../frontEnd")));
+app.use(express.static(path.join(__dirname, "../public")));
+
 const ORIGIN_FRONTEND = (process.env.CORS_ORIGIN || "")
   .split(",")
   .map((s) => s.trim())
@@ -107,6 +111,11 @@ app.use("/api/admin", adminRoutes);
 // Data routes (attendances + users) mounted on both prefixes for compatibility
 app.use("/api/v1", dataRoutes);
 app.use("/api", dataRoutes);
+
+// Sign-in page route (clean URL)
+app.get(["/signin", "/sign-in"], (req, res) => {
+  res.sendFile(path.join(__dirname, "../frontEnd/page/structure/signIn.html"));
+});
 
 // OpenAPI docs (disabled in production; teacher/admin only otherwise)
 const docsGuard = [
