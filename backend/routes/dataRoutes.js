@@ -25,8 +25,8 @@ const {
 } = require("../controllers/userController");
 
 // Attendances
-router.get("/attendances", verifyToken, getAttendances);
-router.get("/attendances/traffic", verifyToken, getTrafficAnalytics);
+router.get("/attendances", getAttendances);
+router.get("/attendances/traffic", getTrafficAnalytics);
 router.post("/attendances/store", storeAttendance); // CSRF-protected at app level
 router.post("/attendances/tap", tapAttendance); // CSRF-protected at app level
 router.post("/attendances/manual", manualAttendance); // CSRF-protected at app level
@@ -35,7 +35,7 @@ router.put("/attendances/:id", verifyToken, verifyAdmin, updateAttendance);
 router.delete("/attendances/:id", verifyToken, verifyAdmin, deleteAttendance);
 
 // Users
-router.get("/users", verifyToken, getUsers); // authenticated users (student can view pages that list users)
+router.get("/users", getUsers);
 router.get("/users/:nis/attendances", verifyToken, ownerOrAdmin, getUserAttendances);
 router.get("/users/:nis", verifyToken, ownerOrAdmin, getUserByNis);
 router.put("/users/id/:id", verifyToken, verifyAdmin, updateUser);
