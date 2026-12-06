@@ -20,7 +20,7 @@
                 </div>
 
                 <h1>Masuk</h1>
-                <p class="subtitle">Masuk untuk memulai absensi</p>
+                <p class="subtitle">Anda harus masuk untuk mengakses halaman ini</p>
 
                 <div class="field-group">
                     <label for="email">Email</label>
