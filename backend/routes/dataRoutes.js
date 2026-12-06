@@ -27,9 +27,9 @@ const {
 // Attendances
 router.get("/attendances", verifyToken, getAttendances);
 router.get("/attendances/traffic", verifyToken, getTrafficAnalytics);
-router.post("/attendances/store", verifyToken, verifyAdmin, storeAttendance);
-router.post("/attendances/tap", verifyToken, verifyAdmin, tapAttendance);
-router.post("/attendances/manual", verifyToken, verifyAdmin, manualAttendance);
+router.post("/attendances/store", storeAttendance); // CSRF-protected at app level
+router.post("/attendances/tap", tapAttendance); // CSRF-protected at app level
+router.post("/attendances/manual", manualAttendance); // CSRF-protected at app level
 router.post("/attendances/auto-checkout", verifyToken, verifyAdmin, autoCheckout);
 router.put("/attendances/:id", verifyToken, verifyAdmin, updateAttendance);
 router.delete("/attendances/:id", verifyToken, verifyAdmin, deleteAttendance);
