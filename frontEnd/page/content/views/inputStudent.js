@@ -877,20 +877,36 @@ function populateTableFilters() {
 }
 
 function attachTableFiltersInput() {
+  const isGuruPage = window.tableRoleFilter === "teacher";
   const rombelSelect = document.getElementById("filterRombelTable");
   if (rombelSelect) {
+    rombelSelect.style.display = isGuruPage ? "none" : "";
     rombelSelect.removeEventListener("change", handleRombelFilterTable);
     rombelSelect.addEventListener("change", handleRombelFilterTable);
   }
   const rayonSelect = document.getElementById("filterRayonTable");
   if (rayonSelect) {
+    rayonSelect.style.display = isGuruPage ? "none" : "";
     rayonSelect.removeEventListener("change", handleRayonFilterTable);
     rayonSelect.addEventListener("change", handleRayonFilterTable);
   }
   const kelasSelect = document.getElementById("filterKelasTable");
   if (kelasSelect) {
+    kelasSelect.style.display = isGuruPage ? "none" : "";
     kelasSelect.removeEventListener("change", handleKelasFilterTable);
     kelasSelect.addEventListener("change", handleKelasFilterTable);
+  }
+
+  const sortBy = document.getElementById("sortBy");
+  if (sortBy && isGuruPage) {
+    ["rombel", "rayon", "kelas"].forEach((v) => {
+      const opt = sortBy.querySelector(`option[value="${v}"]`);
+      if (opt) opt.remove();
+    });
+    if (["rombel", "rayon", "kelas"].includes(window.tableSortKey)) {
+      window.tableSortKey = "nama";
+      sortBy.value = "nama";
+    }
   }
 }
 
