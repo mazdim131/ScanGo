@@ -25,8 +25,8 @@ const {
 } = require("../controllers/userController");
 
 // Attendances
-router.get("/attendances", verifyToken, verifyAdmin, getAttendances);
-router.get("/attendances/traffic", verifyToken, verifyAdmin, getTrafficAnalytics);
+router.get("/attendances", verifyToken, getAttendances);
+router.get("/attendances/traffic", verifyToken, getTrafficAnalytics);
 router.post("/attendances/store", verifyToken, verifyAdmin, storeAttendance);
 router.post("/attendances/tap", verifyToken, verifyAdmin, tapAttendance);
 router.post("/attendances/manual", verifyToken, verifyAdmin, manualAttendance);
@@ -35,7 +35,7 @@ router.put("/attendances/:id", verifyToken, verifyAdmin, updateAttendance);
 router.delete("/attendances/:id", verifyToken, verifyAdmin, deleteAttendance);
 
 // Users
-router.get("/users", verifyToken, verifyAdmin, getUsers);
+router.get("/users", verifyToken, getUsers); // authenticated users (student can view pages that list users)
 router.get("/users/:nis/attendances", verifyToken, ownerOrAdmin, getUserAttendances);
 router.get("/users/:nis", verifyToken, ownerOrAdmin, getUserByNis);
 router.put("/users/id/:id", verifyToken, verifyAdmin, updateUser);

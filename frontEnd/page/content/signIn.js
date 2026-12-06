@@ -123,6 +123,13 @@ try {
       },
       buttonsStyling: false,
     }).then(() => {
+      const params = new URLSearchParams(window.location.search);
+      const next = params.get("next");
+      const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : null;
+      if (safeNext) {
+        window.location.href = safeNext;
+        return;
+      }
       if (userRole === "teacher" || userRole === "admin") {
         showToast("Menuju halaman dashboard", "success");
         window.location.href = "/frontEnd/page/structure/dashboard.html";

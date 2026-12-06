@@ -149,7 +149,9 @@
                     }
                     window.fetch = function (url, options) {
                         options = options || {};
-                        if (typeof url === "string" && isAllowed(url)) {
+                        const urlStr = typeof url === "string" ? url : (url && url.url) || "";
+                        const allowed = urlStr && isAllowed(urlStr);
+                        if (allowed) {
                             options.headers = options.headers || {};
                             options.credentials = options.credentials || "include";
                             if (!options.headers["X-Requested-With"]) options.headers["X-Requested-With"] = "fetch";
@@ -158,7 +160,23 @@
                                 options.headers["Authorization"] = "Bearer " + token;
                             }
                         }
-                        return origFetch.call(this, url, options);
+                        return origFetch.call(this, url, options).then(async (res) => {
+                            if (allowed && (res.status === 401 || res.status === 403)) {
+                                const isSignInPage = window.location.pathname.toLowerCase().includes("signin");
+                                if (!isSignInPage) {
+                                    try {
+                                        const clone = res.clone();
+                                        const body = await clone.json().catch(() => null);
+                                        const msg = String((body && (body.message || body.error)) || "");
+                                        if (res.status === 401 || msg.includes("Token tidak ditemukan") || msg.includes("tidak valid")) {
+                                            const next = encodeURIComponent(window.location.pathname + window.location.search + window.location.hash);
+                                            window.location.href = "/frontEnd/page/structure/signIn.html?next=" + next;
+                                        }
+                                    } catch (e) {}
+                                }
+                            }
+                            return res;
+                        });
                     };
                 })();
             </script>
