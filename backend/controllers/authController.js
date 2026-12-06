@@ -43,8 +43,13 @@ const register = async (req, res) => {
     }
 
     const { email, password, role, username, idcard, rombel, nis, whatsapp, rayon, kelas, jenisKelamin } = parsed.data;
+    const requestedRole = String(role || "").trim().toLowerCase();
     const userRole = resolveUserRole(role, req);
     const isTeacher = userRole === "teacher";
+
+    if (requestedRole === "teacher" && !isTeacher) {
+      return res.status(403).json({ message: "Hanya admin/guru yang bisa menambah akun guru. Silakan login ulang." });
+    }
 
     if (!isTeacher && !kelas) {
       return res.status(400).json({ message: "Semua kolom input wajib diisi!" });
