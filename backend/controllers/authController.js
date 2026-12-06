@@ -36,7 +36,10 @@ const register = async (req, res) => {
   try {
     const parsed = registerSchema.safeParse(req.body || {});
     if (!parsed.success) {
-      return res.status(400).json({ success: false, message: "Data registrasi tidak valid." });
+      const first = parsed.error.issues?.[0];
+      const field = first?.path?.[0] ? String(first.path[0]) : "";
+      const msg = field ? `Data registrasi tidak valid (${field}).` : "Data registrasi tidak valid.";
+      return res.status(400).json({ success: false, message: msg });
     }
 
     const { email, password, role, username, idcard, rombel, nis, whatsapp, rayon, kelas, jenisKelamin } = parsed.data;
